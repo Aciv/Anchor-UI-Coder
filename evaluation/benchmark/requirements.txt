@@ -1,0 +1,9 @@
+numpy
+opencv-python-headless
+scipy
+Pillow
+colormath==3.0.0
+torch
+torchvision
+openai-clip==1.0.1
+setuptools<81

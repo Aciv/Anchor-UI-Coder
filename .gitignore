@@ -1,0 +1,44 @@
+__pycache__/
+.venv/
+.env
+data/
+references/
+runs/
+/config.yaml
+
+/legacy/
+
+
+
+# Local secrets and overrides
+.env.*
+!.env.example
+/config.local.yaml
+/config.*.local.yaml
+*.pem
+*.key
+
+# Python, browsers and development tools
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+build/
+dist/
+node_modules/
+playwright-report/
+test-results/
+.idea/
+.vscode/
+.DS_Store
+*.log
+
+# Local checkpoints and exported weights
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx

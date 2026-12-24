@@ -1,0 +1,11 @@
+# OpenAI-compatible API. For direct access set base_url, model and api_key.
+# Use UI2CODE_LLM_API_KEY for real credentials. Omit html_model to reuse model.
+base_url: http://127.0.0.1:8787/v1
+model: ui2code
+api_key: local
+html_model: ui2code-html
+timeout: 930
+tree_max_tokens: 18000
+review_max_tokens: 18000
+html_max_tokens: 28000
+reasoning_effort: null

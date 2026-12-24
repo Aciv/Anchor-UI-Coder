@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>网页还原评测 · 逐页核对</title>
+<style>
+body{margin:0 auto;padding:24px;max-width:1480px;background:#f5f7fa;color:#172741;font:15px/1.55 system-ui}
+h1,h2{margin:12px 0;font-weight:650}h2{font-size:19px}
+small,p{color:#546780}table{border-collapse:collapse;width:100%;background:white;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{text-align:right;padding:7px 12px;border-bottom:1px solid #e3e9ef}th{background:#223452;color:white;font-weight:500}
+th:first-child,td:first-child{text-align:left}tr[data-name]{cursor:pointer}tr.active,tr:hover{background:#e6efff}b{color:#00795f}
+.scroller{overflow:auto}nav{position:sticky;top:0;padding:12px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#f5f7fa;z-index:1}
+select,button{font:inherit;padding:5px 9px;border:1px solid #a8b8ce;background:white;border-radius:5px}button{cursor:pointer}
+main{display:grid;grid-template-columns:1fr 1fr;gap:10px}canvas{width:100%;height:auto;background:white}
+@media(max-width:700px){main{grid-template-columns:1fr}body{padding:10px}}
+</style>
+<h1>网页还原评测 · 逐页核对</h1>
+<p>截图版 Design2Code，页均分按百分制显示。点击方法行切换对照。深绿色标示同列最高值。</p>
+<div class="scroller" id="summary"></div>
+<nav><button id="prev">←</button><select id="page"></select><button id="next">→</button><select id="method"></select>
+<select id="mode"><option value="">原图</option><option value="content">文字内容</option><option value="text">文字定位</option><option value="image">图片位置</option><option value="control">主要控件</option></select>
+<strong style="color:#00825e">绿框匹配</strong><strong style="color:#cb264b">红框未匹配</strong><span id="count"></span></nav>
+<div class="scroller" id="single"></div>
+<main><section><h2>参考图</h2><canvas id="ref"></canvas></section><section><h2 id="label"></h2><canvas id="pred"></canvas></section></main>
+<p>文字来自 PaddleOCR，内容匹配阈值为 0.8。文字定位另需 IoU ≥ 0.5。图片和控件是非盲近似框，按 IoU ≥ 0.5 匹配，包含可见占位。布局按类别面积加权。定位召回分母为文字行、主要图片位和选定控件总数。预览图压缩显示，计分使用原始像素。</p>
+<script>
+const {data,summary}=/*DATA*/;
+const $=id=>document.getElementById(id), page=$('page'), method=$('method'), mode=$('mode');
+const labels={ours:'Ours',design2code:'Design2Code',dcgen:'DCGen','screen-full':'ScreenCoder','layout-full':'LayoutCoder'};
+const cols={block:'Block',text:'Text',position:'Position',color:'Color',clip:'CLIP',overall:'均分',content_recall:'文字召回',text_iou:'文字 IoU',image_iou:'图片 IoU',layout_iou:'布局 IoU',component_recall:'定位召回'};
+for (let p in data)page.add(new Option(p,p));
+for (let r of summary)method.add(new Option(labels[r.method]||r.method,r.method));
+if(labels.ours && summary.some(r=>r.method==='ours'))method.value='ours';
+function table(id,rows,k){
+ const t=document.createElement('table'),header=t.insertRow();
+ for(const s of ['方法',...Object.values(cols)]){let th=document.createElement('th');th.textContent=s;header.append(th)}
+ for(let row of rows){
+ let tr=t.insertRow();tr.dataset.name=row.method;tr.className=row.method===method.value?'active':'';
+ tr.onclick=()=>{method.value=row.method;update()};tr.insertCell().textContent=labels[row.method]||row.method;
+ for(let c in cols){let td=tr.insertCell();if(!row[c]){td.textContent='—';continue}
+ let v=document.createElement(+row[c]===Math.max(...rows.map(x=>+x[c]))?'b':'span');v.textContent=(k*row[c]).toFixed(2);td.append(v)}
+ }$(id).replaceChildren(t);
+}
+let seq=0;
+function update(){
+ const ticket=++seq,p=data[page.value],m=p[method.value],key=mode.value,kind=key==='content'?'text':key;
+ table('summary',summary,1);table('single',summary.map(r=>p[r.method].scores),100);
+ $('label').textContent=method.selectedOptions[0].text;
+ $('count').textContent=key?'匹配 '+m.pairs[key].length+' / 参考 '+p.reference.boxes[kind].length+' / 生成 '+m.boxes[kind].length:'';
+ [p.reference,m].forEach((a,i)=>{
+ const canvas=$(i?'pred':'ref'),im=new Image();
+ im.onload=()=>{if(seq!==ticket)return;canvas.width=a.w;canvas.height=a.h;
+ const ctx=canvas.getContext('2d');ctx.drawImage(im,0,0,a.w,a.h);if(!key)return;
+ const ids=new Set(m.pairs[key].map(pair=>pair[i]));ctx.lineWidth=4;
+ a.boxes[kind].forEach(([x,y,r,b],n)=>{ctx.strokeStyle=ids.has(n)?'#00bd88':'#ff2957';ctx.strokeRect(x,y,r-x,b-y)})};im.src=a.pic
+ });
+}
+for (const el of [page,method,mode])el.onchange=update;
+for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{page.selectedIndex=(page.selectedIndex+d+page.length)%page.length;update()};
+update();
+</script></html>

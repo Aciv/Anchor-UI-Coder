@@ -1,0 +1,96 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>建树与叶节点复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#17283d;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+header,nav,.controls,.bar,.stats{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{background:#132941;color:white;padding:15px 2vw}h1{font-size:19px;margin:0 16px 0 0}header small{color:#b9cfe0}select,input,button{font:inherit;padding:7px 12px;border:1px solid #ced7e2;background:white;color:inherit;border-radius:6px}select,button{cursor:pointer}header select{color:#17283d}
+nav{margin-left:auto;gap:3px}nav button{background:#223d59;border:none;color:#d5e3ee}nav button.active{background:#f2fbff;color:#124168}
+main{padding:12px 2vw}.stats{gap:20px}.stats b{font-size:21px;font-variant-numeric:tabular-nums;margin-right:5px}p{margin:6px 0 10px}.grid{display:grid;grid-template-columns:minmax(310px,29%) minmax(0,1fr);gap:14px}
+section{background:white;border:1px solid #dce3eb;border-radius:10px;overflow:hidden;min-width:0}
+.controls,.bar{padding:10px;background:#f9fbfd;border-bottom:1px solid #dee6ed}.controls input{flex:1;min-width:95px;width:110px}aside{height:70vh;overflow:auto}
+aside button{width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid #edf1f5;overflow-wrap:anywhere;padding:9px}aside button.active{background:#e7f3ff;box-shadow:inset 4px 0 #1874c8}aside button:hover{background:#eff7ff}
+small{font-size:12px;color:#526782}small strong{color:#a64612}#detail{padding:10px 14px;overflow-wrap:anywhere;max-height:19vh;overflow:auto}#note{background:#fff6e6;color:#81451d;padding:8px 12px;border-left:3px solid #d18423;margin:6px 0}#note:empty{display:none}#facts{white-space:pre-wrap;color:#435a72;font:13px/1.6 ui-monospace,monospace}#title{font-size:15px}
+article{height:58vh;overflow:auto;background:#e1e7ee}canvas{display:block;margin:auto}.bar{gap:14px;font-size:13px}.bar label{white-space:nowrap}.bar input{vertical-align:middle}#zoom{margin-left:auto}#all{margin-left:0}.empty{padding:18px;color:#61718b}
+@media(max-width:900px){.grid{grid-template-columns:1fr}aside{height:26vh}article{height:50vh}nav{margin:0}header small{display:none}.stats{gap:10px}}
+</style>
+<header><h1>建树与叶节点复核</h1><select id="page" aria-label="样本"></select><small>H · 生成前审计</small><nav id="tabs"></nav></header>
+<main><div class="stats" id="stats"></div><p id="summary"></p><div class="grid"><section>
+<div class="controls"><select id="scope" aria-label="筛选"><option value="all">全部节点</option><option value="notes">人工审计</option><option value="changed">改绑与解绑</option><option value="estimated">预测位置</option><option value="issues">被拒操作</option><option value="free">无锚点叶节点</option></select><input id="search" placeholder="搜索 ID 或内容"></div>
+<aside id="list"></aside></section><section>
+<div class="bar"><span style="color:#c1264b">红 · 初始</span><span style="color:#007952">绿 · 复核</span><span style="color:#ac6000">橙虚线 · 预测</span><span style="color:#1760b0">蓝 · 检测或区域</span>
+<label><input type=checkbox id="all">全部框</label><label><input type=checkbox id="frames">分区</label>
+<select id="zoom" aria-label="缩放"><option value="0">适应宽度</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></div>
+<div id="detail"><b id="title"></b><div id="note"></div><div id="facts"></div></div>
+<article id="viewport"><canvas id="pic"></canvas></article></section></div></main>
+<script>
+const pages=__PAGES__,el=id=>document.getElementById(id),pic=el('pic'),ctx=pic.getContext('2d'),view=el('viewport');
+let page,stage=2,selected,img,forest;
+const labels=['检测森林','初始树','叶节点复核','生成输入'],changed=n=>n.leaf&&n.first.join()!==n.after.join();
+for(const key of Object.keys(pages))el('page').add(new Option(key,key));
+labels.forEach((label,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' '+label;b.onclick=()=>{if(!i||!stage)el('search').value='';stage=i;refresh()};el('tabs').append(b)});
+function draw(){
+ if(!img?.naturalWidth)return;
+ const w=img.width,h=img.height;pic.width=w;pic.height=h;pic.style.width=+el('zoom').value?w*+el('zoom').value+'px':'100%';ctx.drawImage(img,0,0);
+ let target=null;const scale=w/pic.clientWidth;
+ function box(b,color,dash=[],width=3){if(!b)return;ctx.strokeStyle=color;ctx.lineWidth=width*scale;ctx.setLineDash(dash.map(x=>x*scale));ctx.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);if(width>=3)target=b}
+ if(el('all').checked)Object.values(page.boxes).forEach(b=>box(b,'#136ee996',[],1.5));
+ if(el('frames').checked||stage===3)page.frames.forEach(b=>box(b,'#1563d3',[8,5],2));
+ const n=selected;
+ if(n){
+ if(stage===0)box(n.bounds,'#1563d3');
+ else{
+ if(stage===1||stage===2&&changed(n))n.first.forEach(k=>box(page.boxes[k],'#ed1848'));
+ if(stage===2)n.after.forEach(k=>box(page.boxes[k],'#00a773'));
+ if(stage===3){n.usable.forEach(k=>box(page.boxes[k],'#00a773'));if(!n.leaf)box(n.bounds,'#1563d3')}
+ if(stage>=2)box(n.pred,'#ec8300',[6,4],4);
+ }}
+ if(target)view.scrollTo((target[0]+target[2])/2/scale-view.clientWidth/2,(target[1]+target[3])/2/scale-view.clientHeight/2);
+ else view.scrollTo(0,0)
+}
+function select(n,b){
+ selected=n;el('list').querySelector('.active')?.classList.remove('active');if(b)b.classList.add('active');
+ el('title').textContent=n?[n.id,n.path,n.name].filter(Boolean).join(' · '):'无匹配节点';
+ el('note').textContent=n?.note||'';
+ let lines=[];const refs=ids=>ids.length?ids.map(k=>k+' ['+(page.boxes[k]||'未知')+']').join('  '):'无';
+ if(n&&stage===0)lines.push('原图坐标  ['+n.bounds+']');
+ if(n&&stage>0){
+ if(stage<=2)lines.push('初始  '+refs(n.first));
+ if(stage===2)lines.push('复核  '+refs(n.after));
+ if(stage===3)lines.push('实际可用  '+refs(n.usable)+(n.asset?'  素材 '+n.asset:''));
+ if(stage===3)lines.push(n.flow?'分区局部输入  '+JSON.stringify(n.flow):'未独立传递');
+ if(stage>=2&&n.pred)lines.push('低置信预测  ['+n.pred+']');
+ if(stage>=2&&n.issue)lines.push('已拒绝  '+n.issue+(n.attempt?' ['+n.attempt+']':''));
+ }
+ el('facts').textContent=lines.join('\n');draw()
+}
+function refresh(){
+ [...el('tabs').children].forEach((b,i)=>b.classList.toggle('active',stage===i));
+ el('scope').disabled=!stage;
+ const list=el('list'),q=el('search').value.toLowerCase(),scope=el('scope').value,prior=selected?.id;
+ list.replaceChildren();let active;
+ for(const n of stage?page.rows:forest){
+ if(stage&&!({all:true,notes:n.note,changed:changed(n),estimated:n.pred,issues:n.issue,free:n.leaf&&!n.after.length})[scope])continue;
+ if(![n.id,n.path,n.name,...(n.first||[]),...(n.after||[])].join(' ').toLowerCase().includes(q))continue;
+ const b=document.createElement('button'),tag=document.createElement('small');b.style.paddingLeft=(11+Math.min(8,n.depth)*12)+'px';
+ tag.textContent=[n.id,n.kind,n.layout,stage>=2&&changed(n)?'已改绑':'',stage>=2&&n.pred?'预测':'',stage>=2&&n.issue?'已拒绝':''].filter(Boolean).join(' · ');
+ if(n.note){const t=document.createElement('strong');t.textContent=' · 审计';tag.append(t)}
+ b.append(tag,document.createElement('br'),n.name.slice(0,75));b.onclick=()=>select(n,b);list.append(b);if(n.id===prior)active=b
+ }
+ if(!list.children.length){select(null);list.textContent='暂无匹配节点';return}
+ const pick=active||list.firstChild;pick.click();list.scrollTop=pick.offsetTop-list.firstChild.offsetTop
+}
+function load(){
+ page=pages[el('page').value];selected=null;el('search').value='';el('scope').value=stage?'notes':'all';
+ const nodes=new Map(page.forest.nodes.map(n=>[n.id,n]));forest=[];
+ function visit(id,depth){let n=nodes.get(id);forest.push({id:'b'+id,name:'['+n.bbox+']',bounds:n.bbox,kind:n.kind,depth});n.children.forEach(k=>visit(k,depth+1))}
+ page.forest.root_children.forEach(k=>visit(k,0));
+ if(!page.rows.some(n=>n.note))el('scope').value='all';
+ el('summary').textContent=page.summary;
+ let stats=el('stats');stats.replaceChildren();
+ for(const [count,label] of [[forest.length,'检测框'],[page.rows.length,'语义节点'],[page.rows.filter(changed).length,'叶节点改绑'],[page.rows.filter(n=>n.pred).length,'预测'],[page.issues.length,'已拒绝'],[page.frames.length,page.source==='viewport'?'整页画布':'独立区域']]){
+ const s=document.createElement('span'),b=document.createElement('b');b.textContent=count;s.append(b,label);stats.append(s)}
+ img=new Image();img.onload=draw;img.src=page.src;refresh()
+}
+el('page').onchange=load;el('search').oninput=el('scope').onchange=refresh;
+for(const id of ['all','frames','zoom'])el(id).onchange=draw;load()
+</script></html>

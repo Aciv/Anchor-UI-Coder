@@ -1,0 +1,10 @@
+# Core generation and offline audit dependencies
+PyYAML>=6.0.1,<7
+openai>=1.50,<3
+httpx>=0.27,<1
+Pillow
+playwright
+
+# Screenshot metrics and offline audit
+numpy
+opencv-python-headless
