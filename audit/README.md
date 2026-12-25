@@ -48,4 +48,4 @@ The audit adds geometry relations in memory and writes `audit/<page>/tree.json` 
 
 The first command reads generation records and writes `audit/leaves.html`. The second requires a completed standalone audit and writes `audit/overlays/index.html` plus box-overlay images. Both are optional. Tree-only batches support tree audits and omit full-page measurements.
 
-[Single-page evaluation](../README.md#optional-single-page-evaluation) and [offline benchmark evaluation](../evaluation/benchmark/README.md) have their own input conventions. When reporting displacement, always report measurable coverage too; unmeasured pages cannot be counted as zero displacement.
+[Single-page evaluation](../README.md#optional-single-page-evaluation) and [offline benchmark evaluation](../evaluation/README.md) have their own input conventions. When reporting displacement, always report measurable coverage too; unmeasured pages cannot be counted as zero displacement.
